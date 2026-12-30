@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>دولاب الأدوية</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4F6FB">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="دولاب الأدوية">
+<!--HEAD-->
+<link rel="stylesheet" href="app.css">
+<style>@media(orientation:portrait){html.sa,html.sa body{height:var(--h);overflow:hidden}html.sa #app,html.sa #login,html.sa #splash{bottom:auto;height:var(--h)}}</style>
+<script>/* iPhone من الأيقونة: بناخد طول الشاشة الثابت، لأن Safari ساعات بيحسب الصفحة أقصر */
+if(navigator.standalone===true&&Math.min(screen.width,screen.height)<500){document.documentElement.classList.add('sa');document.documentElement.style.setProperty('--h',Math.max(screen.width,screen.height)+'px')}</script>
+</head>
+<body class="wait">
+<div id="app">
+  <main id="view" tabindex="-1"></main>
+  <nav id="nav" aria-label="القائمة"></nav>
+  <section id="page" aria-label="تفاصيل الدوا" aria-hidden="true" inert></section>
+  <div id="shade"></div>
+  <section id="sheet" role="dialog" aria-modal="true" aria-hidden="true" inert></section>
+  <div id="lb" role="dialog" aria-label="صورة العلبة"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<!--LOGIN-->
+<div id="splash"><div class="big-orb" aria-hidden="true"><i></i><i></i><u></u></div><b>دولاب الأدوية</b><p id="splmsg"></p></div>
+<script src="app.js"></script>
+<!--BOOT-->
+</body>
+</html>

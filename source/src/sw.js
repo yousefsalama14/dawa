@@ -1,0 +1,9 @@
+const VER = '__VER__', CORE = __CORE__;
+self.addEventListener('install', e => e.waitUntil(caches.open(VER).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
+/* على نفس الدومين فيه تطبيقات تانية: بنمسح نسخ الدولاب القديمة بس */
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('dawa-') && x !== VER).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => { const r = e.request, u = new URL(r.url); if (r.method !== 'GET') return;
+  const lib = u.host === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/'); if (u.origin !== location.origin && !lib) return;
+  const store = x => { if (x.ok) { const c = x.clone(); caches.open(VER).then(k => k.put(r.mode === 'navigate' ? './' : r, c)); } return x; };
+  if (r.mode === 'navigate') return e.respondWith(Promise.race([fetch(r).then(store), new Promise((_, no) => setTimeout(no, 3000))]).catch(() => caches.match('./').then(m => m || fetch(r))));
+  e.respondWith(caches.open(VER).then(c => c.match(r)).then(m => m || fetch(r).then(store))); });
