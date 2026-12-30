@@ -2,14 +2,14 @@
    قايمة الأدوية نفسها متشفّرة في data.bin، ومفتاحها محفوظ على حسابك بس */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, onSnapshot, getDocFromServer, getDoc, setDoc, waitForPendingWrites } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, doc, onSnapshot, getDocFromServer, setDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const CONFIG = { apiKey: 'AIzaSyB70PV3fZJY7KsQtACZ1mwtUO1mtdq7ewE', authDomain: 'tawazun-app-3bdb3.firebaseapp.com', projectId: 'tawazun-app-3bdb3', storageBucket: 'tawazun-app-3bdb3.firebasestorage.app', messagingSenderId: '511120928576', appId: '1:511120928576:web:0a2655af5600efee1bd4a5' };
 const PUB = { x: '__PUBX__', y: '__PUBY__' };
 const $ = s => document.querySelector(s), B = document.body, app = initializeApp(CONFIG), auth = getAuth(app);
-const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+/* من غير طابور رفع جوه Firestore: كل تعديل محفوظ على الموبايل، وبيترفع بس بعد ما نقرا نسخة الحساب */
+const db = getFirestore(app);
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(0), ms))]);
-const splash = t => { const e = $('#splmsg'); if (e) e.textContent = t || ''; };
 
 /* ---------- شاشة الدخول ---------- */
 const MSG = { 'auth/invalid-credential': 'الإيميل أو كلمة السر غلط', 'auth/wrong-password': 'الإيميل أو كلمة السر غلط', 'auth/user-not-found': 'الإيميل أو كلمة السر غلط', 'auth/invalid-email': 'اكتب الإيميل صح', 'auth/missing-password': 'اكتب كلمة السر', 'auth/missing-email': 'اكتب الإيميل', 'auth/email-already-in-use': 'الإيميل ده ليه حساب. ارجع وادخل بيه', 'auth/weak-password': 'كلمة السر لازم ٦ حروف على الأقل', 'auth/network-request-failed': 'مفيش نت دلوقتي', 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'المتصفح قفل نافذة Google. اسمح بيها وجرّب تاني', 'auth/too-many-requests': 'محاولات كتير. استنى شوية وجرّب تاني' };
@@ -47,7 +47,7 @@ async function open(buf, d) {
 const clean = s => String(s || '').replace(/[\s"'«»]/g, '').replace(/^DAWA-/i, '');
 function askKey(bin) {
   return new Promise(done => {
-    B.className = 'out key'; $('#lbtns').hidden = true; $('#lform').hidden = true; $('#kform').hidden = false; say('');
+    SPLASH.out('out key'); $('#lbtns').hidden = true; $('#lform').hidden = true; $('#kform').hidden = false; say('');
     $('#kout').onclick = () => signOut(auth).then(() => location.reload());
     $('#kform').onsubmit = async e => {
       e.preventDefault(); const d = clean($('#kin').value);
@@ -55,52 +55,102 @@ function askKey(bin) {
       $('#kgo').disabled = true; say('');
       try { const r = await open(bin, d); done({ d, r }); } catch (err) { say('المفتاح ده مش صح. انسخه تاني من رسالة Claude'); } finally { $('#kgo').disabled = false; }
     };
-    setTimeout(() => $('#kin').focus(), 300);
+    setTimeout(() => $('#kin').focus(), 900);
   });
 }
 
-/* ---------- الحفظ ---------- */
+/* ---------- الحفظ ----------
+   كل خانة (الصلاحية، اترمى، صاحبه، العدد) ليها وقت تعديل لوحدها. الدمج بياخد الأحدث في كل خانة،
+   فلو جهازين عدّلوا في نفس الوقت الاتنين يفضلوا، ومهما اتكرر الدمج بيطلع نفس النتيجة */
+const FLD = ['exp', 'out', 'o', 'n'], parse = j => { try { const v = JSON.parse(j); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
+const one = r => { const x = { exp: r.exp || '', out: !!r.out }; if (r.o) x.o = r.o; if (r.n) x.n = r.n; x.at = +r.at || 0; x.ft = {}; FLD.forEach(f => { x.ft[f] = r.ft && r.ft[f] != null ? +r.ft[f] : x.at; }); return x; };
+const txt = v => JSON.stringify(v === undefined ? null : v);
+function both(a, b) {
+  if (!a || !b) return one(a || b);
+  a = one(a); b = one(b); const x = { ft: {}, at: Math.max(a.at, b.at) };
+  FLD.forEach(f => { const w = a.ft[f] !== b.ft[f] ? (a.ft[f] > b.ft[f] ? a : b) : txt(a[f]) >= txt(b[f]) ? a : b; x[f] = w[f]; x.ft[f] = w.ft[f]; });
+  return one(x);
+}
+function merge(A, B) {
+  A = A || {}; B = B || {}; const p = A.items || {}, q = B.items || {}, items = {}, ra = A.recent || [], rb = B.recent || [], ta = +A.rat || 0, tb = +B.rat || 0;
+  [...new Set(Object.keys(p).concat(Object.keys(q)))].sort().forEach(id => { items[id] = both(p[id], q[id]); });
+  const first = ta !== tb ? ta > tb : ra.length !== rb.length ? ra.length > rb.length : txt(ra) >= txt(rb), S = { items, recent: (first ? ra : rb).slice(0, 8) };
+  if (ta || tb) S.rat = Math.max(ta, tb); return S;
+}
+const same = (a, b) => JSON.stringify(merge(a)) === JSON.stringify(merge(b));
 const ME = (() => { let d = get('dawa:dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); put('dawa:dev', d); } return d; })();
+
+/* حاجة لازم تيجي من النت: بنجرّب لحد ما تيجي، والرسالة بتظهر جوه الشريط */
+const back = ms => new Promise(ok => { const go = () => { clearTimeout(t); removeEventListener('online', go); ok(); }, t = setTimeout(go, ms); addEventListener('online', go); });
+const LATER = 'هيكمّل لوحده أول ما النت يرجع';
+async function until(f, title) { for (let bad = false; ;) { try { const v = await f(); if (bad) SPLASH.say(''); return v; } catch (e) { bad = true; SPLASH.say(title, LATER); await back(5000); } } }
+
 async function start(u) {
   const base = `data/users/${u.uid}/dawa`, L = 'dawa:' + u.uid, sref = doc(db, base + '/state/main'), kref = doc(db, base + '/sec/key');
-  B.className = 'wait'; splash('بنجهّز الدولاب…');
-  let bin;
-  try { bin = await (await fetch('data.bin')).arrayBuffer(); } catch (e) { B.className = 'out'; return say('القايمة ماتحمّلتش. افتح التطبيق تاني لما النت يرجع'); }
+  let cur = parse(get(L)), dirty = !!get(L + ':dirty'), synced = false, booted = false, over = false, timer = 0, busy = null, got; const server = new Promise(ok => { got = ok; });
+  const unsent = () => dirty || !!get(L + ':dirty'), flag = on => { dirty = on; if (!over) put(L + ':dirty', on ? '1' : null); };
+  /* اللي على الجهاز كله: اللي قدامك، واللي أي نافذة تانية للتطبيق حفظته */
+  const mine = () => merge(cur, parse(get(L))), keep = S => { if (!over) put(L, JSON.stringify(S)); };
+  const show = S => { if (same(S, cur)) return; cur = S; if (booted) window.DAWA_REPLACE(S); };
+  const later = ms => { clearTimeout(timer); timer = setTimeout(push, ms); };
+  /* الرفع: بيقرا نسخة الحساب ويدمج ويكتب في خطوة واحدة. لو جهاز تاني كتب في النص، بيعيد من الأول */
+  function push() {
+    clearTimeout(timer); timer = 0; if (over || !synced || !unsent()) return Promise.resolve(); if (busy) return busy;
+    busy = runTransaction(db, async t => {
+      const s = await t.get(sref), v = s.exists() ? s.data() : null, R = v && parse(v.j); if (v && !R) throw new Error('unreadable');
+      const M = merge(mine(), R); if (!R || !same(M, R)) t.set(sref, { j: JSON.stringify(M), at: Math.max(Date.now(), (v && v.at || 0) + 1), by: ME }); return M;
+    }).then(M => { busy = null; const N = merge(mine(), M); show(N); keep(N); if (same(N, M)) flag(false); else later(300); }, () => { busy = null; });
+    return busy;
+  }
+  /* نسخة الحساب وصلت: ندمجها مع اللي على الجهاز، ولو عندنا زيادة نرفعها */
+  function absorb(R) {
+    const had = mine(), M = merge(had, R);
+    if (R && unsent() && !same(M, had) && !same(M, R)) setDoc(doc(db, `${base}/backup/merge-${Date.now()}`), { j: JSON.stringify(had), at: Date.now(), by: ME }).catch(() => {});
+    show(M); if (!cur) cur = M; keep(M);
+    if (R ? !same(M, R) : Object.keys(M.items).length || M.recent.length) { flag(true); later(booted ? 300 : 1500); } else flag(false);
+  }
+  const listen = () => onSnapshot(sref, { includeMetadataChanges: true }, s => {
+    if (over || s.metadata.fromCache || s.metadata.hasPendingWrites) return; const v = s.exists() ? s.data() : null, R = v && parse(v.j); if (v && !R) return;
+    synced = true; absorb(R); got();
+  }, () => setTimeout(listen, 8000));
+
+  /* تعديل كان مستني من النسخة القديمة من التطبيق */
+  const old = parse(get(L + ':old')); if (old) { cur = merge(cur, old); keep(cur); flag(true); put(L + ':old', null); }
+  /* لو بياناتك مش على الجهاز ده لسه: skeleton لحد ما توصل */
+  if (B.classList.contains('out')) { const l = $('#login'); l.classList.add('bye'); await new Promise(ok => setTimeout(ok, 280)); l.classList.remove('bye'); SPLASH.again(); } else if (!cur) SPLASH.skeleton();
+  listen();
+  const bin = await until(async () => { const x = await fetch('data.bin'); if (!x.ok) throw 0; return x.arrayBuffer(); }, 'محتاج نت عشان القايمة تتحمّل');
   /* المفتاح: على الجهاز، أو على الحساب، أو تلصقه أول مرة */
   let d = get(L + ':k'), r = null;
-  if (!d) { try { const s = await late(getDocFromServer(kref), 9000); if (s.exists()) d = s.data().d; } catch (e) { try { const s = await getDoc(kref); if (s.exists()) d = s.data().d; } catch (e2) {} } }
   if (d) { try { r = await open(bin, d); } catch (e) { d = null; } }
-  if (!d) { const k = await askKey(bin); d = k.d; r = k.r; setDoc(kref, { d, at: Date.now() }).catch(() => {}); B.className = 'wait'; }
-  put(L + ':k', d);
+  if (!d) {
+    d = await until(async () => { try { const s = await late(getDocFromServer(kref), 9000); return s.exists() ? s.data().d : ''; } catch (e) { if (e && e.code === 'permission-denied') return ''; throw e; } }, 'محتاج نت أول مرة بس');
+    if (d) { try { r = await open(bin, d); } catch (e) { d = ''; } }
+    if (!d) { const k = await askKey(bin); d = k.d; r = k.r; put(L + ':kup', '1'); SPLASH.again(); }
+  }
+  put(L + ':k', d); if (get(L + ':kup')) setDoc(kref, { d, at: Date.now() }).then(() => put(L + ':kup', null)).catch(() => {});
+  if (!cur) { const t = setInterval(() => navigator.onLine ? SPLASH.say('النت بطيء شوية', 'لسه بنجيب بياناتك') : SPLASH.say('محتاج نت أول مرة بس', LATER), 9000); if (!navigator.onLine) SPLASH.say('محتاج نت أول مرة بس', LATER); await server; clearInterval(t); }
 
-  let last = '', timer = 0, sent = +get(L + ':at') || 0, waiting = false, cur = null;
-  const push = () => { clearTimeout(timer); timer = 0; if (!cur) return; const j = JSON.stringify(cur); if (j === last) return put(L + ':dirty', null);
-    const at = Math.max(Date.now(), sent + 1); last = j; sent = at; put(L + ':at', at); waiting = true;
-    setDoc(sref, { j, at, by: ME }).then(() => { if (sent === at) { waiting = false; put(L + ':dirty', null); } }).catch(() => { last = ''; }); };
-  let local = null; try { local = JSON.parse(get(L)); } catch (e) {}
-  const dirty = !!get(L + ':dirty');
-  let cloud = null;
-  try { const s = await late(getDocFromServer(sref), local ? 2500 : 9000); if (s.exists()) cloud = s.data(); } catch (e) { try { const s = await getDoc(sref); if (s.exists()) cloud = s.data(); } catch (e2) {} }
-  if (cloud && cloud.j && (!local || !dirty || (cloud.at > sent && cloud.by !== ME))) { last = cloud.j; sent = cloud.at; put(L, cloud.j); put(L + ':at', sent); put(L + ':dirty', null); try { local = JSON.parse(cloud.j); } catch (e) {} }
-  else if (cloud && cloud.j) last = cloud.j;
-  cur = local || {};
+  booted = true;
   window.DAWA_BOOT({
     cat: r.cat, img: id => r.urls[id], state: cur,
-    save: S => { cur = S; put(L, JSON.stringify(S)); put(L + ':dirty', '1'); clearTimeout(timer); timer = setTimeout(push, 700); },
+    /* قبل ما نقرا نسخة الحساب التعديل بيتحفظ على الموبايل بس */
+    save: S => { cur = S; keep(mine()); flag(true); if (synced) later(700); },
     account: {
-      email: u.email || '', status: () => waiting || timer ? 'هيترفع لما النت يرجع' : 'محفوظ على حسابك',
-      signOut: async () => { push(); await late(waitForPendingWrites(db).catch(() => {}), 4000).catch(() => {}); if (get(L + ':dirty') && !confirm('فيه تعديلات لسه ماترفعتش. لو خرجت دلوقتي هتضيع. تخرج؟')) return; [L, L + ':at', L + ':dirty', L + ':k'].forEach(k => put(k, null)); await signOut(auth); location.reload(); }
+      email: u.email || '', status: () => unsent() ? 'هيترفع لما النت يرجع' : 'محفوظ على حسابك',
+      signOut: async () => { let stop = false; await late((async () => { while (!stop && unsent()) { await push(); if (unsent()) await new Promise(ok => setTimeout(ok, 300)); } })(), 4000).catch(() => {}); stop = true; if (unsent() && !confirm('فيه تعديلات لسه ماترفعتش. لو خرجت دلوقتي هتضيع. تخرج؟')) return; over = true; [L, L + ':at', L + ':dirty', L + ':k', L + ':kup', L + ':old'].forEach(k => put(k, null)); await signOut(auth); location.reload(); }
     }
   });
-  if (dirty) push();
-  onSnapshot(sref, s => { if (s.metadata.hasPendingWrites || s.metadata.fromCache || !s.exists()) return; const c = s.data(); if (c.by === ME || c.at <= sent || timer) return; last = c.j; sent = c.at; put(L, c.j); try { cur = JSON.parse(c.j); window.DAWA_REPLACE(cur); } catch (e) {} }, () => {});
-  addEventListener('pagehide', push); document.addEventListener('visibilitychange', () => { if (document.hidden) push(); });
+  SPLASH.done();
+  addEventListener('online', push); addEventListener('pagehide', push); document.addEventListener('visibilitychange', push);
+  if ('serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.ready.then(g => g.active && g.active.postMessage('heal')), 3000);
 }
 let on = null;
-onAuthStateChanged(auth, u => { if (u) { if (on) return; on = u.uid; start(u).catch(() => { B.className = 'out'; say('حصلت مشكلة. افتح التطبيق تاني'); }); } else if (!on) B.className = 'out'; });
-/* أول ما توصل نسخة جديدة (كود أو قايمة) التطبيق يفتح بيها على طول، ولما ترجعله بيدوّر على جديد */
+onAuthStateChanged(auth, u => { if (u) { if (on) return; on = u.uid; start(u).catch(() => { SPLASH.out(); say('حصلت مشكلة. افتح التطبيق تاني'); }); } else if (!on) SPLASH.out(); });
+/* نسخة جديدة (كود أو قايمة) نزلت كاملة: بنفتح بيها على طول. ولو إنت في نص حاجة بنستنى لما تخلّص أو تخرج */
 if ('serviceWorker' in navigator) {
-  const had = !!navigator.serviceWorker.controller; let again = false;
-  navigator.serviceWorker.register('sw.js').then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || again) return; again = true; location.reload(); });
+  const sw = navigator.serviceWorker; let had = !!sw.controller, next = false, went = false;
+  const go = () => { if (!next || went || !document.hidden && (window.DAWA_BUSY && window.DAWA_BUSY() || $('#kin').value || $('#lpw').value)) return; went = true; location.reload(); };
+  sw.register('sw.js').then(g => { document.addEventListener('visibilitychange', () => { if (!document.hidden) g.update().catch(() => {}); }); }).catch(() => {});
+  sw.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (next) return; next = true; go(); document.addEventListener('visibilitychange', go); setInterval(go, 1500); });
 }

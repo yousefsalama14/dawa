@@ -1,5 +1,5 @@
 #login{position:fixed;inset:0;max-width:480px;margin:auto;z-index:60;background:linear-gradient(180deg,#DDEFFB 0%,#ECE8FB 55%,#FBE3EB 100%);display:none;flex-direction:column;overflow-y:auto;overflow-x:hidden;transition:opacity .35s,transform .35s}
-body.out #login{display:flex}body.out #app{visibility:hidden}
+body.out #login{display:flex}#login.bye{opacity:0;pointer-events:none;transition:opacity .28s}body.out #app{visibility:hidden}
 .ltop{flex:1 0 auto;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:calc(var(--st) + 30px) 28px 40px}
 .ltop .big-orb{--s:150px;margin-bottom:14px}
 .wm{font-size:36px;font-weight:800;line-height:1.2}.sub{font-size:16px;color:var(--mut);line-height:1.65;max-width:320px}

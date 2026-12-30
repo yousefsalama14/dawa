@@ -276,15 +276,37 @@ button.srch{width:100%;text-align:right;font-size:16px;color:#8A90AA}
 #toast button{flex:none;height:36px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.14);font-weight:700;font-size:13.5px}
 #toast.up{bottom:calc(var(--sb) + 96px)}
 
-/* splash */
-#splash{position:fixed;inset:0;z-index:70;background:linear-gradient(180deg,#DDEFFB,#ECE8FB);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-body.wait #splash{display:flex}
-#splash .big-orb{--s:110px}
-#splash b{font-size:24px;font-weight:800;color:var(--ink)}
-#splash p{font-size:14px;color:var(--mut);min-height:20px;text-align:center;padding:0 30px}
+/* شاشة الفتح: كبسولة أيقونة التطبيق. نصها الأبيض بيبقى كارت الدولاب، ونصها البنفسجي بيبقى شريط التنبيه.
+   ولو البيانات اتأخرت الكبسولة بتبقى skeleton: skb خلفية الرئيسية، فوقها النصّين، وفوقهم sk (نفس كلاسات الرئيسية عشان المقاسات تطابق) */
+:root{--splash:2}
+#splash{position:fixed;inset:0;z-index:70;display:none;overflow:hidden;background:radial-gradient(circle at 20% 16%,#FFE0EE 0%,transparent 46%),radial-gradient(circle at 86% 26%,#D2EFFF 0%,transparent 50%),radial-gradient(circle at 50% 98%,#D6F8E6 0%,transparent 50%),#ECE8FB}
+body.wait #splash,#splash.bye{display:block}
+#splash.bye{opacity:0;pointer-events:none;transition:opacity .24s}
+#splash>i{position:absolute;top:calc(50% - 28.5px);width:68px;height:57px;transform:rotate(-40deg);animation:lg .45s cubic-bezier(.2,.8,.3,1) backwards}
+#splash>.ps{left:calc(50% - 68px);width:136px;border-radius:28.5px;box-shadow:0 10px 24px rgba(75,71,168,.32);transition:opacity .06s}
+#splash>.pa{left:calc(50% - 68px);transform-origin:100% 50%;border-radius:28.5px 0 0 28.5px;background-color:#fff}
+#splash>.pb{left:50%;transform-origin:0 50%;border-radius:0 28.5px 28.5px 0;background-color:#4B47A8;box-shadow:-2px 0 0 0 #5450B0}
+.pb::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#5E5ABF,#4B47A8);transition:opacity .2s}
+.pb.big::before{opacity:0}
+#splash.mv>.ps{opacity:0}
+@keyframes lg{from{opacity:0;scale:.86}}
+.skb,.sk{position:absolute;inset:0;max-width:480px;margin:0 auto;opacity:0}
+.skb{background:var(--bg);transition:opacity .3s}.sk{transition:opacity .25s;overflow:hidden}
+#splash.on .skb{opacity:1}#splash.on .sk{opacity:1;transition-delay:.27s}
+.sk .k{display:inline-block;vertical-align:middle;height:.72em;border-radius:6px;background:rgba(30,27,75,.075)}
+#splash.on .k,#splash.on .sk path{animation:pl 1.5s ease-in-out .5s infinite}@keyframes pl{50%{opacity:.5}}
+.sk .k.dot{width:20px;height:20px;border-radius:50%}.sk .srch,.sk .rb{box-shadow:var(--sh1)}
+.sk .gauge,.sk .banner{background:none;box-shadow:none}.sk path{stroke:rgba(30,27,75,.075)}.sk .mini>*{background:rgba(30,27,75,.045)}
+.sk .banner::before{display:none}.sk .banner .k{background:rgba(255,255,255,.24)}.sk .banner strong{white-space:normal;line-height:1.4}
+.sk .st2{min-height:44px;align-items:center}.sk .tile{background:rgba(30,27,75,.05)}.sk .k.av{width:40px;height:40px;border-radius:50%}
+.sk .rx{background:rgba(30,27,75,.05)}.sk .rxp{background:rgba(255,255,255,.75)}
+.sk .nav{position:absolute;inset:auto 0 0 0;height:var(--navh);background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -6px 24px rgba(30,27,75,.08);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center;align-items:start;padding:18px 8px 0}
+.sk .nav .k{width:26px;height:26px;border-radius:9px}
+.sk .nav .orb{width:62px;height:62px;margin-top:-38px;border-radius:50%;border:4px solid #fff;box-shadow:0 8px 20px rgba(75,71,168,.25);background:radial-gradient(circle at 30% 30%,#FFD3E6 0%,transparent 55%),radial-gradient(circle at 72% 34%,#C4EDFF 0%,transparent 55%),radial-gradient(circle at 50% 82%,#CFF8E2 0%,transparent 60%),#E6DFFF}
 body.wait #app{visibility:hidden}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){#splash.bye,#splash .skb,#splash .sk{transition:opacity .2s!important}}
 @media(min-width:481px){#app{box-shadow:0 0 0 1px var(--line)}}
 
 /* people */

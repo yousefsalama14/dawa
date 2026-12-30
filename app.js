@@ -66,11 +66,13 @@ function mark(id) {
   const m = rec(id), o = (m && m.o) || byId[id].o;
   return { exp: (m && m.exp) || '', out: !!(m && m.out), o: PN[o] ? o : 'home', n: Math.max(1, (m && m.n) || 1) };
 }
+/* ft = وقت تعديل كل خانة لوحدها، عشان لو جهازين عدّلوا نفس الدوا في خانتين مختلفتين الاتنين يفضلوا */
 function setMark(id, patch) {
-  const m = rec(id) || {}, n = { exp: m.exp || '', out: !!m.out };
+  const u = S.items[id], m = rec(id) || {}, now = Math.max(Date.now(), (m.at || 0) + 1), n = { exp: m.exp || '', out: !!m.out }, ft = {};
   if (m.o) n.o = m.o;
   if (m.n) n.n = m.n;
-  S.items[id] = Object.assign(n, patch, { at: Date.now() });
+  ['exp', 'out', 'o', 'n'].forEach(f => { ft[f] = f in patch ? now : m === u && u.ft && u.ft[f] != null ? u.ft[f] : m.at || 0; });
+  S.items[id] = Object.assign(n, patch, { at: now, ft });
 }
 function persist() { try { SAVE && SAVE(S); } catch (e) {} paint(); }
 const own = id => mark(id).o;
@@ -496,9 +498,10 @@ function toast(msg, undo) {
 }
 function addRecent(q) {
   q = String(q || '').trim(); if (!q || byId[q]) return;
-  S.recent = [q].concat(S.recent.filter(x => norm(x) !== norm(q))).slice(0, 8); try { SAVE && SAVE(S); } catch (e) {}
+  S.recent = [q].concat(S.recent.filter(x => norm(x) !== norm(q))).slice(0, 8); S.rat = Math.max(Date.now(), (S.rat || 0) + 1); try { SAVE && SAVE(S); } catch (e) {}
 }
-function snapshot(ids) { const old = {}; ids.forEach(id => { old[id] = S.items[id] ? Object.assign({}, S.items[id]) : null; }); return () => { ids.forEach(id => { if (old[id]) S.items[id] = old[id]; else delete S.items[id]; }); persist(); }; }
+/* التراجع تعديل جديد بالقيم القديمة، عشان يوصل لباقي الأجهزة زي أي تعديل */
+function snapshot(ids) { const old = {}; ids.forEach(id => { const m = rec(id) || {}; old[id] = { exp: m.exp || '', out: !!m.out, o: m.o, n: m.n }; }); return () => { ids.forEach(id => setMark(id, old[id])); persist(); }; }
 /* العدد: دوسة بتزوّد واحد، والضغطة المطوّلة بتزوّد بسرعة */
 let holdT = 0, holdI = 0, held = false;
 function stepQty(d) {
@@ -615,8 +618,12 @@ document.addEventListener('scroll', e => { if (e.target === view()) lift(); }, t
 window.DAWA_BOOT = o => {
   C = o.cat; IMG = o.img; S = o.state || {}; SAVE = o.save; ACC = o.account;
   index(); paint(false);
-  document.body.classList.remove('wait');
+  if (!window.SPLASH) document.body.classList.remove('wait');
   try { const k = 'dawa:rev', old = localStorage.getItem(k); if (C.rev) { if (old && old !== String(C.rev)) setTimeout(() => toast('قايمة الأدوية اتحدّثت: ' + dateAr(C.updated)), 600); localStorage.setItem(k, String(C.rev)); } } catch (e) {}
 };
-window.DAWA_REPLACE = st => { S = st || {}; if (!S.items) S.items = {}; if (!S.recent) S.recent = []; if (C) paint(); };
+window.DAWA_REPLACE = st => { S = st || {}; if (!S.items) S.items = {}; if (!S.recent) S.recent = []; if (!C) return;
+  /* لو بيكتب في البحث نحدّث النتايج بس، عشان الكيبورد مايقفلش */
+  const at = (document.activeElement || {}).id; if (at === 'mq') refreshMeds(); else if (at === 'aq') refreshAsk(); else paint(); };
+/* فيه حاجة مفتوحة أو كتابة؟ (عشان مانعملش reload في نص الشغل) */
+window.DAWA_BUSY = () => !!(openId || sheetKind || layers > 0 || $('#toast').classList.contains('on') || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''));
 })();
