@@ -1,4 +1,4 @@
-const VER = 'dawa-cb062b61', CORE = ["./","index.html","app.css","login.css","app.js","cloud.js","data.bin","manifest.webmanifest","rubik-ar.woff2","rubik-la.woff2","icon-192.png","apple-touch-icon.png"];
+const VER = 'dawa-be00ba66', CORE = ["./","index.html","app.css","login.css","app.js","cloud.js","data.bin","manifest.webmanifest","rubik-ar.woff2","rubik-la.woff2","icon-192.png","apple-touch-icon.png"];
 self.addEventListener('install', e => e.waitUntil(caches.open(VER).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 /* على نفس الدومين فيه تطبيقات تانية: بنمسح نسخ الدولاب القديمة بس */
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('dawa-') && x !== VER).map(x => caches.delete(x)))).then(() => self.clients.claim())));

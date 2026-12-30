@@ -15,9 +15,12 @@ const splash = t => { const e = $('#splmsg'); if (e) e.textContent = t || ''; };
 const MSG = { 'auth/invalid-credential': 'الإيميل أو كلمة السر غلط', 'auth/wrong-password': 'الإيميل أو كلمة السر غلط', 'auth/user-not-found': 'الإيميل أو كلمة السر غلط', 'auth/invalid-email': 'اكتب الإيميل صح', 'auth/missing-password': 'اكتب كلمة السر', 'auth/missing-email': 'اكتب الإيميل', 'auth/email-already-in-use': 'الإيميل ده ليه حساب. ارجع وادخل بيه', 'auth/weak-password': 'كلمة السر لازم ٦ حروف على الأقل', 'auth/network-request-failed': 'مفيش نت دلوقتي', 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': 'المتصفح قفل نافذة Google. اسمح بيها وجرّب تاني', 'auth/too-many-requests': 'محاولات كتير. استنى شوية وجرّب تاني' };
 const say = (t, ok) => { const e = $('#lerr'); e.textContent = t; e.className = ok ? 'ok' : ''; };
 let fresh = false; const lock = on => ['#lgoogle', '#lmail', '#lgo'].forEach(k => { $(k).disabled = on; });
-const run = p => { say(''); lock(true); return p.catch(e => say(e.code in MSG ? MSG[e.code] : 'الدخول ماكملش. جرّب تاني')).finally(() => lock(false)); };
+/* الدخول بـ Google مش بيكمل من أيقونة الآيفون (المتصفح بيفصل نافذة Google عن التطبيق)، فبنوجّه للإيميل */
+const icon = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const GHINT = 'الدخول بـ Google مش بيشتغل من أيقونة الآيفون. ادخل بالإيميل بدل كده. ولو حسابك أصلًا على Google، اكتب نفس الإيميل ودوس «نسيت كلمة السر» واعمله باسورد، فيفضل نفس الحساب.';
+const run = (p, g) => { say(''); lock(true); return p.catch(e => say(g && icon() && !/popup-closed|cancelled-popup/.test(e.code || '') ? GHINT : e.code in MSG ? MSG[e.code] : 'الدخول ماكملش. جرّب تاني')).finally(() => lock(false)); };
 const mail = isNew => { fresh = isNew; B.classList.add('mail'); $('#lbtns').hidden = true; $('#lform').hidden = false; $('#lgo').textContent = isNew ? 'اعمل الحساب' : 'دخول'; $('#lforgot').hidden = isNew; $('#lpw').autocomplete = isNew ? 'new-password' : 'current-password'; say(''); $('#le').focus(); };
-$('#lgoogle').onclick = () => run(signInWithPopup(auth, new GoogleAuthProvider()));
+$('#lgoogle').onclick = () => run(signInWithPopup(auth, new GoogleAuthProvider()), true);
 $('#lmail').onclick = () => mail(false); $('#lnew').onclick = () => mail(true);
 $('#lback').onclick = () => { B.classList.remove('mail'); $('#lbtns').hidden = false; $('#lform').hidden = true; say(''); };
 $('#leye').onclick = () => { const i = $('#lpw'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; $('#leye').setAttribute('aria-pressed', on); };
